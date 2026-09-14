@@ -414,6 +414,16 @@ let gterm2lpast ~pattern ~language state glob =
     let v = A.Term.mkBound ~loc ~language @@ name_of_id @@ Context.binder_name name in
     in_elpiast_def ~loc ~v (Context.map_annot (fun x -> Name.Name x) name) ~ty ~bo
 
+  (* [has_empty_instance gr] holds when [gr] is not universe polymorphic (template polymorphic
+     references have empty instances too), in the current environment: the one of the quotation
+     may not have the constants declared since, and a reference not found there keeps a
+     unification variable as instance *)
+  and has_empty_instance gr =
+    let env = Global.env () in
+    match Environ.is_polymorphic env gr with
+    | poly -> not poly
+    | exception e when CErrors.noncritical e -> false
+
   and gterm2lp ~enclosing state x : A.Term.t =
     match x.CAst.loc with
     | Some coqloc when located && not (is_not_user_written x) && not (same_loc_as_enclosing ~enclosing coqloc) ->
@@ -432,6 +442,11 @@ let gterm2lpast ~pattern ~language state glob =
   match (DAst.get_thunk v) (*.CAst.v*) with
   | GRef(gr, ul) when Global.is_polymorphic gr ->
     begin match ul with
+    | None when has_empty_instance gr ->
+      (* The instance of a reference which is not universe polymorphic is empty: it is not
+         left as a unification variable, so that quoted terms such as {{ bool }} are ground,
+         e.g. to be accumulated *)
+      in_elpiast_poly_gr_instance ~loc gr UVars.Instance.empty
     | None ->
       let s = A.Term.mkVar ~loc ~hdloc:loc (fresh_uv ()) [] in
       in_elpiast_poly_gr ~loc gr s
