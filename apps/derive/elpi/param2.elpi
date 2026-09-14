@@ -444,6 +444,8 @@ param-record-constr C NParams Ty CR Bo TyR :-
   coq.subst-fun [T, T] TyRUnsubst TyR,
 
   % Sanity check that the type of the shim has the type expected of a translation
+  std.assert-ok! (coq.typecheck-ty TyR _)
+    "param-record-constr: Ill-typed translated constructor shim",
   std.assert-ok! (coq.typecheck Bo TyR)
     "param-record-constr: Ill-typed translated constructor shim".
 
@@ -508,12 +510,12 @@ rename-indc Suffix GR (pr GR FNameR) :-
   NameR is Name ^ Suffix,
   coq.ensure-fresh-global-id NameR FNameR.
 
-func param-indc constructor, term -> term.
-param-indc K T TRK :- !,
+func param-indc univ-instance, constructor, term -> term.
+param-indc Ui K T TRK :- !,
   coq.arguments.name (indc K) LN,
   rename T LN Tn,
   param Tn _ TR,
-  coq.env.global (indc K) KT,
+  KT = global (indc K) Ui,
   coq.subst-fun [KT, KT] TR TRK.
 
 data raw-spec.
@@ -527,12 +529,13 @@ build-raw-spec Suffix GR (raw-spec GR FNameR IsInd Ty KNames KNamesR KTypes) :-
   coq.ensure-fresh-global-id NameR FNameR,
   map KNames (rename-indc Suffix) KNamesR.
 
-func translate-spec raw-spec, inductive -> coq.indt-spec.
-translate-spec (raw-spec GR FNameR IsInd Ty KNames KNamesR KTypes) NewGR
+% Ui is the universe instance of the members of the block in the raw-specs
+func translate-spec univ-instance, raw-spec, inductive -> coq.indt-spec.
+translate-spec Ui (raw-spec GR FNameR IsInd Ty KNames KNamesR KTypes) NewGR
     (coq.indt-spec NewGR FNameR IsInd TyOut KNamesR KTypesR) :-
-  Ind = global (indt GR),
+  Ind = global (indt GR) Ui,
   param Ty _ TyR,
-  map2 KNames KTypes param-indc KTypesR,
+  map2 KNames KTypes (param-indc Ui) KTypesR,
   coq.subst-fun [Ind,Ind] TyR TyOut0,
   above-sort TyOut0 TyOut.
 
@@ -545,18 +548,20 @@ above-sort (sort (typ U)) (sort (typ W)) :- !,
   coq.sort.leq (typ U) (typ W).
 above-sort X X.
 
-func gen string, list raw-spec, list raw-spec, list inductive -> list (pred).
-gen Suffix All [] Acc Clauses :- !,
+func gen univ-instance, string, list raw-spec, list raw-spec, list inductive -> list (pred).
+gen Ui Suffix All [] Acc Clauses :- !,
   rev Acc NewGRs,
-  declare Suffix All NewGRs Clauses.
-gen Suffix All [raw-spec GR _ _ _ _ _ _|Rest] Acc Clauses :-
-  pi newGR\ param (global (indt GR)) (global (indt GR)) (global (indt newGR)) =!=>
-    gen Suffix All Rest [newGR|Acc] Clauses.
+  declare Ui Suffix All NewGRs Clauses.
+gen Ui Suffix All [raw-spec GR _ _ _ _ _ _|Rest] Acc Clauses :-
+  % the instance of the yet undeclared translation is left to be inferred
+  pi newGR\ (pi u1 u2 u3\ param (global (indt GR) u1) (global (indt GR) u2) (global (indt newGR) u3) :- !) =>
+    gen Ui Suffix All Rest [newGR|Acc] Clauses.
 
 func store-indt list raw-spec, list inductive -> .
 store-indt [] [].
 store-indt [raw-spec GR FNameR _ _ _ _ _|Raws] [RealGR|RealGRs] :-
-  store-param FNameR (global (indt GR)) (global (indt GR)) (global (indt RealGR)),
+  coq.env.global (indt GR) Ind,
+  store-param FNameR Ind Ind {coq.env.global (indt RealGR)},
   store-indt Raws RealGRs.
 
 func stores string, list raw-spec, list inductive -> .
@@ -581,9 +586,9 @@ accumulate-clause (param-done _ as C) :- !,
 accumulate-clause C :-
   coq.elpi.accumulate _ "derive.param2.db" (clause _ (before "param:fail") C).
 
-func declare string, list raw-spec, list inductive -> list (pred).
-declare Suffix Raws NewGRs Clauses :- std.do! [
-  map2 Raws NewGRs translate-spec Specs,
+func declare univ-instance, string, list raw-spec, list inductive -> list (pred).
+declare Ui Suffix Raws NewGRs Clauses :- std.do! [
+  map2 Raws NewGRs (translate-spec Ui) Specs,
   Raws = [raw-spec GR0 _ _ _ _ _ _|_],
   coq.env.indt GR0 _ _ Luno _ _ _,
   LnoR is 3 * Luno,
@@ -599,8 +604,11 @@ declare Suffix Raws NewGRs Clauses :- std.do! [
 
 func main list inductive, string -> list (pred).
 main GRS Suffix Clauses :- std.do! [
-  map GRS (build-raw-spec Suffix) Raws,
-  gen Suffix Raws Raws [] Clauses
+  % the members of the block share the universe instance Ui
+  GRS = [GR0|_],
+  coq.env.global (indt GR0) (global _ Ui),
+  (@uinstance! Ui => map GRS (build-raw-spec Suffix) Raws),
+  gen Ui Suffix Raws Raws [] Clauses
 ].
 
 }
@@ -621,8 +629,9 @@ dispatch ((const GR) as C) Suffix Clauses :- do! [
   (not (coq.env.projection? GR _, coq.env.primitive-projection? _ GR _) ;
     coq.error "derive.param2: cannot translate a projection"),
   coq.env.global C Term,
+  Term = global C Uinst,
   NameR is {coq.gref->id C} ^ Suffix,
-  coq.env.const GR OBo Ty,
+  @uinstance! Uinst => coq.env.const GR OBo Ty,
   (OBo = (some X) ;
    std.fatal-error-w-data "Cannot translate local constant without body" GR),
 
@@ -636,11 +645,11 @@ dispatch ((const GR) as C) Suffix Clauses :- do! [
   std.assert-ok! (coq.unify-leq XRTy TyRTermTerm) "param2: constant does not have the right type",
 
   coq.ensure-fresh-global-id NameR FNameR,
-  coq.env.add-const FNameR XR TyRTermTerm _ TermR,
+  coq.env.add-const-uinst FNameR XR TyRTermTerm _ CR UinstR,
+  TermR = global (const CR) UinstR,
+  store-param NameR Term Term TermR,
 
-  store-param NameR Term Term {coq.env.global (const TermR)},
-
-  C1 = (param.gref C C (const TermR) :- !),
+  C1 = (param.gref C C (const CR) :- !),
   coq.elpi.accumulate _ "derive.param2.db" (clause _ (before "param:fail") C1),
   coq.elpi.accumulate _ "derive.param2.db" (clause _ _ (param-done C)),
   Clauses = [param-done C, C1]

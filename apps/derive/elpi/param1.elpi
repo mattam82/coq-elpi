@@ -67,6 +67,11 @@ reali (fix N Rno T F as Fix) FixR :- !, std.do! [
   FixR = (let N T Fix f\ fix N1 RnoR (TRsubst f) xR\ EtaFixBody f xR),
 ].
 
+:name "reali:gref"
+reali T TR :- 
+  coq.env.global GRT T, !,
+  derive.param1.dispatch-gref GRT TR.
+
 namespace derive.param1 {
 
 pred reali-args -> list term, list term.
@@ -117,7 +122,7 @@ reali-store N X XR :- !,
 
 func reali-store-indc string, constructor, constructor.
 reali-store-indc Prefix K XR :-
-  reali-store {calc (Prefix ^ {coq.gref->id (indc K)})} (global (indc K)) (global (indc XR)).
+  reali-store {calc (Prefix ^ {coq.gref->id (indc K)})} {coq.env.global (indc K)} {coq.env.global (indc XR)}.
 
 % A non mutual inductive is a block of one member. Non uniform parameters are
 % translated as indexes.
@@ -134,28 +139,32 @@ build-raw-spec Prefix GR (raw-spec GR FNewName IsInd Ty KNames KNamesR KTypes) :
   NewName is Prefix ^ ID,
   coq.ensure-fresh-global-id NewName FNewName.
 
-func translate-spec raw-spec, inductive -> coq.indt-spec.
-translate-spec (raw-spec GR    FNewName IsInd Ty    KNames  KNamesR KTypes) NewGR
+% Ui is the universe instance of the members of the block in the raw-specs
+func translate-spec univ-instance, raw-spec, inductive -> coq.indt-spec.
+translate-spec Ui (raw-spec GR    FNewName IsInd Ty    KNames  KNamesR KTypes) NewGR
                        (coq.indt-spec NewGR FNewName IsInd TyOut KNamesR KTypesR) :-
-  Ind = global (indt GR),
+  Ind = global (indt GR) Ui,
   reali Ty TyR,
   coq.subst-fun [Ind] TyR TyOut,
   map2 KNames KTypes (k\ ty\ r\ sigma tyr\
     reali ty tyr,
-    coq.subst-fun [global (indc k)] tyr r) KTypesR.
+    coq.subst-fun [global (indc k) Ui] tyr r) KTypesR.
 
-func gen list raw-spec, list raw-spec, list inductive -> list (pred).
-gen All [] Acc Clauses :- !,
+func gen univ-instance, list raw-spec, list raw-spec, list inductive -> list (pred).
+gen Ui All [] Acc Clauses :- !,
   rev Acc NewGRs,
-  declare All NewGRs Clauses.
-gen All [raw-spec GR _ _ _ _ _ _|Rest] Acc Clauses :-
+  declare Ui All NewGRs Clauses.
+gen Ui All [raw-spec GR _ _ _ _ _ _|Rest] Acc Clauses :-
   % a fresh name for each inductive
-  pi newGR\ reali (global (indt GR)) (global (indt newGR)) =!=> gen All Rest [newGR|Acc] Clauses.
+  pi newGR\ reali.gref (indt GR) (indt newGR) =!=> gen Ui All Rest [newGR|Acc] Clauses.
+
+func reali-store-gr string, gref, gref -> .
+reali-store-gr Name X Y :- reali-store Name {coq.env.global X} {coq.env.global Y}.
 
 func store-indt list raw-spec, list inductive -> .
 store-indt [] [].
 store-indt [raw-spec GR FNewName _ _ _ _ _|MoreInd] [RealGR|MoreGR] :-
-  reali-store FNewName (global (indt GR)) (global (indt RealGR)),
+  reali-store-gr FNewName (indt GR) (indt RealGR),
   store-indt MoreInd MoreGR.
 
 func stores list raw-spec, list inductive -> .
@@ -166,28 +175,27 @@ stores [raw-spec _ FNewName _ _ KNames _ _|Raws] [RealGR|RealGRs] :-
   forall2 KNames RealKNames (reali-store-indc Prefix1),
   stores Raws RealGRs.
 
-func clauses list raw-spec, list inductive -> list (pred).
-clauses [] [] [].
-clauses [raw-spec GR _ _ _ KNames _ _|Raws] [RealGR|RealGRs] Clauses :-
+% the realiR clauses, quantified over universe instances, are returned apart
+func clauses list raw-spec, list inductive -> list (pred), list (pred).
+clauses [] [] [] [].
+clauses [raw-spec GR _ _ _ KNames _ _|Raws] [RealGR|RealGRs] Clauses [CRealiR|RClauses] :-
   coq.env.indt RealGR _ _ _ _ RealKNames _,
-  map2 KNames RealKNames (a\ b\ r\ r = (reali (global (indc a)) (global (indc b)) :- !)) CK,
+  map2 KNames RealKNames (a\ b\ r\ r = (reali.gref (indc a) (indc b) :- !)) CK,
   This = [reali-done (indt GR),
-          (reali (global (indt GR)) (global (indt RealGR)) :- !),
-          (realiR (global (indt GR)) (global (indt RealGR)) :- !) | CK],
-  clauses Raws RealGRs Rest,
+          (reali.gref (indt GR) (indt RealGR) :- !) | CK],
+  CRealiR = (pi u1 u2\ realiR (global (indt GR) u1) (global (indt RealGR) u2) :- !),
+  clauses Raws RealGRs Rest RClauses,
   append This Rest Clauses.
 
 func accumulate-clause (pred) ->.
 accumulate-clause (reali-done _ as C) :- !,
   coq.elpi.accumulate _ "derive.param1.db" (clause _ _ C).
-accumulate-clause ((realiR _ _ :- _) as C) :- !,
-  coq.elpi.accumulate _ "derive.param1.db" (clause _ (before "realiR:fail") C).
 accumulate-clause C :-
   coq.elpi.accumulate _ "derive.param1.db" (clause _ (before "reali:fail") C).
 
-func declare list raw-spec, list inductive -> list (pred).
-declare Raws NewGRs Clauses :- std.do! [
-  map2 Raws NewGRs translate-spec Specs,
+func declare univ-instance, list raw-spec, list inductive -> list (pred).
+declare Ui Raws NewGRs Clauses :- std.do! [
+  map2 Raws NewGRs (translate-spec Ui) Specs,
   Raws = [raw-spec GR0 _ _ _ _ _ _|_],
   coq.env.indt GR0 _ _ Luno _ _ _,
   LnoR is 2 * Luno,
@@ -197,14 +205,19 @@ declare Raws NewGRs Clauses :- std.do! [
   coq.env.indt-block RealGR _ _ _ RealGRs _ _ _,
   store-indt Raws RealGRs,
   stores Raws RealGRs,
-  clauses Raws RealGRs Clauses,
-  forall Clauses accumulate-clause,
+  clauses Raws RealGRs Clauses0 RClauses,
+  forall Clauses0 accumulate-clause,
+  forall RClauses (c\ coq.elpi.accumulate _ "derive.param1.db" (clause _ (before "realiR:fail") c)),
+  append Clauses0 RClauses Clauses,
 ].
 
 func main list inductive, string -> list (pred).
 main GRS Prefix Clauses :- std.do! [
-  std.map GRS (build-raw-spec Prefix) Raws,
-  gen Raws Raws [] Clauses
+  % the members of the block share the universe instance Ui
+  GRS = [GR0|_],
+  coq.env.global (indt GR0) (global _ Ui),
+  (@uinstance! Ui => std.map GRS (build-raw-spec Prefix) Raws),
+  gen Ui Raws Raws [] Clauses
 ].
 
 }
@@ -224,7 +237,7 @@ func dispatch
   -> list prop.   % the clause
 
 dispatch (const GR) Prefix Clauses :- !, do! [
-  Term = global (const GR),
+  coq.env.global (const GR) Term,
   Name is Prefix ^ {coq.gref->id (const GR)},
   std.assert! (coq.env.const GR (some V) Ty) "param1: cannot handle axioms",
 
@@ -239,15 +252,13 @@ dispatch (const GR) Prefix Clauses :- !, do! [
 
   coq.ensure-fresh-global-id Name FName,
   coq.env.add-const FName VR TyRV _ TermR,
+  coq.env.global (const TermR) TermRU,
+  reali-store Name Term TermRU,
 
-  reali-store Name Term (global (const TermR)),
-
-  C1 = (reali Term (global (const TermR)) :- !),
+  C1 = (reali.gref (const GR) (const TermR) :- !),
   coq.elpi.accumulate _ "derive.param1.db" (clause _ (before "reali:fail") C1),
-  C2 = (realiR Term (global (const TermR)) :- !),
-  coq.elpi.accumulate _ "derive.param1.db" (clause _ (before "realiR:fail") C2),
   coq.elpi.accumulate _ "derive.param1.db" (clause _ _ (reali-done (const GR))),
-  Clauses = [C1, C2, reali-done (const GR)]
+  Clauses = [reali-done (const GR), C1]
 ].
 
 dispatch (indt GR) Prefix Clauses :- !,
@@ -256,6 +267,19 @@ dispatch (indt GR) Prefix Clauses :- !,
 
 dispatch (indc _) _ _ :-
   coq.error "derive.param1: cannot translate a constructor".
+
+% helper to lift undeclared grefs to terms.
+func global-gref gref, gref -> term.
+global-gref (const _) GRR TR :- !,
+  coq.env.global GRR TR.
+% GRR is the yet undeclared param translation of _GT.
+global-gref _GT GRR (global GRR Ui_) :- !.
+
+% queries reali.gref and lifts answer to terms.
+func dispatch-gref gref -> term.
+dispatch-gref GRT TR :-
+  reali.gref GRT GRR, !,
+  global-gref GRT GRR TR.
 
 func main gref, string -> list (pred).
 main T _ Clauses :-
