@@ -4,6 +4,8 @@ Register PrimString.string as elpi.pstring.
 From elpi_elpi Extra Dependency "elpi_elaborator.elpi" as elab.
 From elpi Require Import elpi.
 
+Unset Universe Polymorphism.
+
 (* #[arguments(raw(located))] wraps each subterm written by the user in
    (located T Loc) *)
 
@@ -109,14 +111,14 @@ Check located_f2 : forall r : located_rec, located_f1 r = located_f1 r.
 #[arguments(raw(located))] Elpi Command located_shape.
 Elpi Accumulate lp:{{
 main [str "one", trm T] :-
-  std.assert! (T = located (app [global (indc _), global (indc _)]) _) "1 not S O".
+  std.assert! (T = located (app [global (indc _) _, global (indc _) _]) _) "1 not S O".
 main [str "plus", trm T] :-
-  std.assert! (T = located (fun _ (located (global _) _) x\
-                 located (app [global (const _), located x _,
-                               located (app [global (indc _), global (indc _)]) _]) _) _)
+  std.assert! (T = located (fun _ (located (global _ _) _) x\
+                 located (app [global (const _) _, located x _,
+                               located (app [global (indc _) _, global (indc _) _]) _]) _) _)
     "wrong shape".
 main [str "app", trm T] :-
-  std.assert! (T = located (app [located (global _) _, located (global _) _]) _)
+  std.assert! (T = located (app [located (global _ _) _, located (global _ _) _]) _)
     "wrong shape".
 }}.
 Elpi located_shape "one" (1).
@@ -128,11 +130,11 @@ Elpi located_shape "app" (S O).
 #[arguments(raw(located))] Elpi Command located_lib.
 Elpi Accumulate lp:{{
 main [str "safe-dest-app", trm T] :-
-  coq.safe-dest-app T (global (indc _)) [_].
+  coq.safe-dest-app T (global (indc _) _) [_].
 main [str "term->gref", trm T] :-
   coq.term->gref T (indc _).
 main [str "whd", trm T] :-
-  whd T [] (global (indc _)) [_].
+  whd T [] (global (indc _) _) [_].
 main [str "count-prods", trm T] :-
   coq.count-prods T 2.
 main [str "arity->sort", trm T] :-
@@ -144,10 +146,10 @@ main [str "prod->fun", trm T] :-
   coq.prod->fun T (fun _ _ _).
 main [str "strip-located", trm T] :-
   coq.strip-located T T1,
-  std.assert! (T1 = fun _ (global _) x\ app [global _, x, app [global _, global _]])
+  std.assert! (T1 = fun _ (global _ _) x\ app [global _ _, x, app [global _ _, global _ _]])
     "located nodes left".
 main [str "mk-app", trm T] :-
-  coq.mk-app T [{{ 0 }}] R, hd-beta-zeta-reduce R (app [global (indc _), _]).
+  coq.mk-app T [{{ 0 }}] R, hd-beta-zeta-reduce R (app [global (indc _) _, _]).
 }}.
 Elpi located_lib "safe-dest-app" (S 0).
 Elpi located_lib "term->gref" (S 0).

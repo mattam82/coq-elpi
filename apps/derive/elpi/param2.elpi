@@ -24,10 +24,15 @@ param (sort _ as P) P
 % of nested types (as in [Inductive t := K (l : list t)], t is in Set but
 % list_R is not)
 func derive.param2.relation-sort term -> term.
-derive.param2.relation-sort (sort (typ L)) (sort (typ W)) :- {{ Set }} = sort (typ L), !,
+derive.param2.relation-sort (sort (typ L)) (sort (typ W)) :- derive.param2.set-univ? L, !,
   coq.univ.new W,
   coq.sort.leq (typ L) (typ W).
 derive.param2.relation-sort S S.
+
+% universes are all equal for the unification of elpi: compare them in a set
+func derive.param2.set-univ? univ.
+derive.param2.set-univ? L :- {{ Set }} = sort (typ S),
+  coq.univ.set.mem L {coq.univ.set.add S {coq.univ.set.empty}}.
 
 param (fun N T B) (fun N T1 B1)
       (fun N1 T x\ fun N2 T1 x1\ fun NR (TRsubst x x1) xR\ BR x x1 xR) :- !, do! [
