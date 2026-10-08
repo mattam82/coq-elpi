@@ -2304,7 +2304,7 @@ let univ_binder_compat_820 a b = b
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
 let ustate_univs_of_ind_entry uctx = UState.Polymorphic_entry uctx
 [%%else]
-let ustate_univs_of_ind_entry uctx = UState.Polymorphic_entry (UVars.AbstractContext.repr uctx)
+let ustate_univs_of_ind_entry uctx = UState.Polymorphic_entry (UVars.AbstractContext.repr uctx, None)
 [%%endif]
 
 [%%if coq = "9.0" || coq = "9.1"]
