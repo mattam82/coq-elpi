@@ -27,6 +27,8 @@ From elpi.apps Require Import
   derive.projK
   derive.bcongr.
 
+Unset Universe Polymorphism.
+
 Elpi Command derive_mutual_wrapper_test.
 #[synterp] Elpi Accumulate lp:{{
   main _ :- coq.env.begin-module "wleft" none, coq.env.end-module _.
@@ -99,12 +101,9 @@ End MutualLensLawsExpected.
 
 Module Type MutualParam1Expected.
   Include MutualBase.
-  Universe tree_reali_u forest_reali_u.
-  Constraint Set < tree_reali_u.
-  Constraint Set < forest_reali_u.
-  Inductive is_tree : tree -> Type@{tree_reali_u} :=
+  Inductive is_tree : tree -> Set :=
   | is_node (f : forest) (Pf : is_forest f) : is_tree (node f)
-  with is_forest : forest -> Type@{forest_reali_u} :=
+  with is_forest : forest -> Set :=
   | is_empty : is_forest empty
   | is_cons (t : tree) (Pt : is_tree t)
       (f : forest) (Pf : is_forest f) : is_forest (cons t f).
@@ -513,13 +512,10 @@ End MutualParam1FunctorExpected.
 
 Module Type MutualParam2Expected.
   Include MutualBase.
-  Universe tree_R_u forest_R_u.
-  Constraint Set < tree_R_u.
-  Constraint Set < forest_R_u.
-  Inductive tree_R : tree -> tree -> Type@{tree_R_u} :=
+  Inductive tree_R : tree -> tree -> Set :=
   | node_R (f1 f2 : forest) (fR : forest_R f1 f2) :
       tree_R (node f1) (node f2)
-  with forest_R : forest -> forest -> Type@{forest_R_u} :=
+  with forest_R : forest -> forest -> Set :=
   | empty_R : forest_R empty empty
   | cons_R (t1 t2 : tree) (tR : tree_R t1 t2)
       (f1 f2 : forest) (fR : forest_R f1 f2) :
@@ -583,13 +579,11 @@ End MutualTagExpected.
 
 Module Type MutualFieldsExpected.
   Include MutualTagExpected.
-  Universe box_tree_node_u box_forest_empty_u box_forest_cons_u.
-  Constraint Set < box_tree_node_u.
+  Universe box_forest_empty_u.
   Constraint Set < box_forest_empty_u.
-  Constraint Set < box_forest_cons_u.
-  Record box_tree_node : Type@{box_tree_node_u} := Box_tree_node { Box_tree_node_0 : forest }.
+  Record box_tree_node : Set := Box_tree_node { Box_tree_node_0 : forest }.
   Record box_forest_empty : Type@{box_forest_empty_u} := Box_forest_empty {}.
-  Record box_forest_cons : Type@{box_forest_cons_u} := Box_forest_cons {
+  Record box_forest_cons : Set := Box_forest_cons {
     Box_forest_cons_0 : tree;
     Box_forest_cons_1 : forest;
   }.
@@ -882,12 +876,9 @@ End MutualEqbExpected.
 
 Module Type MutualEqbCorrectExpected.
   Include MutualEqbExpected.
-  Universe tree_reali_u forest_reali_u.
-  Constraint Set < tree_reali_u.
-  Constraint Set < forest_reali_u.
-  Inductive is_tree : tree -> Type@{tree_reali_u} :=
+  Inductive is_tree : tree -> Set :=
   | is_node (f : forest) (Pf : is_forest f) : is_tree (node f)
-  with is_forest : forest -> Type@{forest_reali_u} :=
+  with is_forest : forest -> Set :=
   | is_empty : is_forest empty
   | is_cons (t : tree) (Pt : is_tree t)
       (f : forest) (Pf : is_forest f) : is_forest (cons t f).
@@ -1575,16 +1566,14 @@ End ParametrizedMutualTagExpected.
 
 Module Type ParametrizedMutualFieldsExpected.
   Include ParametrizedMutualTagExpected.
-  Universe box_ptree_pnode_u box_pforest_pempty_u box_pforest_pcons_u.
-  Constraint Set < box_ptree_pnode_u.
+  Universe box_pforest_pempty_u.
   Constraint Set < box_pforest_pempty_u.
-  Constraint Set < box_pforest_pcons_u.
-  #[universes(template=no)] Record box_ptree_pnode (A : Type) : Type@{box_ptree_pnode_u} := Box_ptree_pnode {
+  #[universes(template=no)] Record box_ptree_pnode (A : Type) : Type := Box_ptree_pnode {
     Box_ptree_pnode_0 : A;
     Box_ptree_pnode_1 : pforest A;
   }.
   #[universes(template=no)] Record box_pforest_pempty (A : Type) : Type@{box_pforest_pempty_u} := Box_pforest_pempty {}.
-  #[universes(template=no)] Record box_pforest_pcons (A : Type) : Type@{box_pforest_pcons_u} := Box_pforest_pcons {
+  #[universes(template=no)] Record box_pforest_pcons (A : Type) : Type := Box_pforest_pcons {
     Box_pforest_pcons_0 : ptree A;
     Box_pforest_pcons_1 : pforest A;
   }.
@@ -2181,23 +2170,20 @@ End TripleMutualMapExpected.
 
 Module Type TripleMutualEqbExpected.
   Include TripleMutualBase.
-  Universe box_alpha_alpha0_u box_alpha_alpha1_u box_beta_beta0_u box_beta_beta1_u box_gamma_gamma0_u box_gamma_gamma1_u.
+  Universe box_alpha_alpha0_u box_beta_beta0_u box_gamma_gamma0_u.
   Constraint Set < box_alpha_alpha0_u.
-  Constraint Set < box_alpha_alpha1_u.
   Constraint Set < box_beta_beta0_u.
-  Constraint Set < box_beta_beta1_u.
   Constraint Set < box_gamma_gamma0_u.
-  Constraint Set < box_gamma_gamma1_u.
   Record box_alpha_alpha0 : Type@{box_alpha_alpha0_u} := Box_alpha_alpha0 {}.
-  Record box_alpha_alpha1 : Type@{box_alpha_alpha1_u} := Box_alpha_alpha1 {
+  Record box_alpha_alpha1 : Set := Box_alpha_alpha1 {
     Box_alpha_alpha1_0 : beta;
   }.
   Record box_beta_beta0 : Type@{box_beta_beta0_u} := Box_beta_beta0 {}.
-  Record box_beta_beta1 : Type@{box_beta_beta1_u} := Box_beta_beta1 {
+  Record box_beta_beta1 : Set := Box_beta_beta1 {
     Box_beta_beta1_0 : gamma;
   }.
   Record box_gamma_gamma0 : Type@{box_gamma_gamma0_u} := Box_gamma_gamma0 {}.
-  Record box_gamma_gamma1 : Type@{box_gamma_gamma1_u} := Box_gamma_gamma1 {
+  Record box_gamma_gamma1 : Set := Box_gamma_gamma1 {
     Box_gamma_gamma1_0 : alpha;
     Box_gamma_gamma1_1 : beta;
   }.
@@ -3155,17 +3141,13 @@ End TripleMutualEqbExpected.
 
 Module Type TripleMutualEqbOKExpected.
   Include TripleMutualEqbExpected.
-  Universe alpha_reali_u beta_reali_u gamma_reali_u.
-  Constraint Set < alpha_reali_u.
-  Constraint Set < beta_reali_u.
-  Constraint Set < gamma_reali_u.
-  Inductive is_alpha : alpha -> Type@{alpha_reali_u} :=
+  Inductive is_alpha : alpha -> Set :=
   | is_alpha0 : is_alpha alpha0
   | is_alpha1 (b : beta) (Pb : is_beta b) : is_alpha (alpha1 b)
-  with is_beta : beta -> Type@{beta_reali_u} :=
+  with is_beta : beta -> Set :=
   | is_beta0 : is_beta beta0
   | is_beta1 (g : gamma) (Pg : is_gamma g) : is_beta (beta1 g)
-  with is_gamma : gamma -> Type@{gamma_reali_u} :=
+  with is_gamma : gamma -> Set :=
   | is_gamma0 : is_gamma gamma0
   | is_gamma1 (a : alpha) (Pa : is_alpha a)
       (b : beta) (Pb : is_beta b) : is_gamma (gamma1 a b).
