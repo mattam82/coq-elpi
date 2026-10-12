@@ -36,6 +36,7 @@ type universe_decl = (Univ.Level.t list * bool) * (univ_csts * bool)
 type universe_decl_cumul = ((Univ.Level.t * UVars.Variance.t option) list  * bool) * (univ_csts * bool)
 type universe_decl_option =
   | NotUniversePolymorphic
+  | TemplatePolymorphic
   | Cumulative of universe_decl_cumul
   | NonCumulative of universe_decl
 
@@ -415,7 +416,7 @@ val arg_hoas_constants : constant list
 (* the global symbols declared in coq-HOAS.elpi (but tac): predicates whose
    rules are in Elpi, and data constructors *)
 val hoas_constants : constant list
-val poly_cumul_udecl_variance_of_options : state -> options -> state * bool * bool * UState.universe_decl * UVars.Variance.t option list option
+val poly_cumul_udecl_variance_of_options : state -> options -> state * bool * bool * bool * UState.universe_decl * UVars.Variance.t option list option
 
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
 val merge_universe_context : state -> UState.t -> state
