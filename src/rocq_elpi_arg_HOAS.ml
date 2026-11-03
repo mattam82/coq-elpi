@@ -285,7 +285,8 @@ let attributes_of_flags flags =
   let flags =
     flag "polymorphic" poly ::
     (if poly then [flag "cumulative" (PolyFlags.cumulative flags)] else []) in
-  [CAst.make ("universes", VernacFlagList flags)]
+  (* Monomorphic declarations get no attribute: not every command supports [universes] *)
+  if poly then [CAst.make ("universes", VernacFlagList flags)] else []
 [%%endif]
 
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2" || coq = "9.3"]
