@@ -3144,7 +3144,10 @@ let grab_global_env_drop_univs_and_sigma ?(force=false) state =
   let env = Global.env () in
   if not force && env == env0 then state
   else
-    let state = S.set engine state (CoqEngine_HOAS.from_env_sigma env (Evd.from_env env)) in
+    (* The unification levels defined to global levels, e.g. replaced by them in a
+       monomorphic declaration, remain so: terms still held by the program mention them *)
+    let ustate = UState.Internal.reboot ~subst:Univ.Level.Map.empty env (Evd.ustate (get_sigma state)) in
+    let state = S.set engine state (CoqEngine_HOAS.from_env_sigma env (Evd.from_ustate ustate)) in
     let state = UVMap.empty state in
     state
 
