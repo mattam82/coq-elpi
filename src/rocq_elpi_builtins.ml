@@ -1391,10 +1391,14 @@ let add_axiom_or_variable api id ty local_bkind options state =
   let used = universes_of_term state ty in
   if not (is_ground (get_sigma state) ty) then
     err Pp.(str"coq.env.add-const: the type must be ground. Did you forget to call coq.typecheck?");
-  let state = update_sigma state (fun sigma -> 
+  let state = update_sigma state (fun sigma ->
     let sigma = UnivVariances.register_universe_variances_of_type (get_global_env state) sigma
       ~cumul_pb:InferCumulativity.Conv ty in
-    Evd.minimize_universes ~poly:(make_polyflags poly cumul) sigma) in    
+    (* The state outlives the declaration: the universes it does not mention, e.g. the ones
+       of the next parameters of a context declared variable by variable, are not decided
+       by its minimization *)
+    let keep = Univ.Level.Set.diff (Univ.ContextSet.levels (Evd.universe_context_set sigma)) used in
+    Evd.minimize_universes ~poly:(make_polyflags poly cumul) ~keep sigma) in
   let ty = EConstr.to_constr (get_sigma state) ty in
   let sigma = restricted_sigma_of used state in
   (* if poly && Option.has_some local_bkind then
