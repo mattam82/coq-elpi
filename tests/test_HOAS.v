@@ -632,7 +632,9 @@ Elpi Query lp:{{
   coq.locate "F" GRF,
   coq.locate "fnat" GRfnat,
   coq.typecheck (pglobal GRF I1) _ ok,
-  coq.typecheck (pglobal GRfnat I2) _ ok,
+  % fnat binds no universe, hence is not polymorphic: compare with its empty instance
+  coq.typecheck (global GRfnat) _ ok,
+  coq.univ-instance I2 [],
   coq.say I1 I2,
   coq.univ.print,
   coq.univ-instance.unify-eq GRF I1 I2 (error E),

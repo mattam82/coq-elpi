@@ -4388,7 +4388,7 @@ let find_structure env ind = Structures.Structure.find env ind
 [%%if coq = "9.0" || coq = "9.1" || coq = "9.2"]
 let get_template_instance mind uinst = uinst
 [%%else]
-let get_template_instance mind uinst = match mind.Declarations.mind_template with
+let get_template_instance mind uinst = match Declareops.inductive_template mind with
 | None -> uinst
 | Some templ -> templ.template_defaults
 [%%endif]
